@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+  <title>Bulk Upload · AI Product Photo Generator</title>
+  <!-- Tailwind + plugins -->
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              primary: '#000000',
+              accent: '#3B82F6',
+              dark: '#0A0A0A',
+              card: 'rgba(255, 255, 255, 0.7)',
+              border: 'rgba(255, 255, 255, 0.2)'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    body { font-family: 'Inter', sans-serif; }
+    .progress-bar-transition { transition: width 0.5s cubic-bezier(0.4,0,0.2,1); }
+    .glass {
+      background: rgba(255,255,255,0.75);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255,255,255,0.3);
+    }
+    .glass-dark {
+      background: rgba(0,0,0,0.05);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    .bg-vibrant {
+      background:
+        radial-gradient(circle at 10% 20%, rgba(59,130,246,0.3) 0%, transparent 40%),
+        radial-gradient(circle at 90% 10%, rgba(239,68,68,0.3) 0%, transparent 40%),
+        radial-gradient(circle at 50% 50%, rgba(245,158,11,0.2) 0%, transparent 50%),
+        radial-gradient(circle at 80% 80%, rgba(16,185,129,0.3) 0%, transparent 40%),
+        #ffffff;
+    }
+    .pixel-heading { letter-spacing: -0.05em; line-height: 0.9; }
+    .drop-active { border-color: #3B82F6 !important; background: rgba(59,130,246,0.05) !important; }
+  </style>
+</head>
+<body class="bg-vibrant text-slate-900 min-h-screen">
+
+<!-- ========== HEADER (merged) ========== -->
+<header class="border-b border-black/5 bg-white/40 backdrop-blur-md sticky top-0 z-50">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+    <div class="flex items-center gap-8">
+      <!-- logo -->
+      <div class="flex items-center gap-2" data-purpose="logo">
+        <div class="w-8 h-8 bg-black rounded-full flex items-center justify-center">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+        </div>
+        <span class="font-extrabold text-xl tracking-tighter">AI<span class="text-blue-600">Studio</span></span>
+      </div>
+      <!-- nav tabs (single / bulk) - using buttons to keep interactivity -->
+      <nav class="hidden md:flex items-center gap-1 bg-white/60 rounded-full px-2 py-1 border border-black/5">
+        <button onclick="showTab('single')" id="tab-single" class="tab-inactive px-4 py-1.5 text-sm font-semibold transition-colors hover:text-black">Generator</button>
+        <button onclick="showTab('bulk')" id="tab-bulk" class="tab-active px-4 py-1.5 text-sm font-bold rounded-full shadow-sm transition-all bg-black text-white">Bulk Processing</button>
+      </nav>
+    </div>
+    <div class="flex items-center gap-4">
+      <!-- settings cog (visual only) -->
+      <button class="text-slate-500 hover:text-black transition-colors">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/><path d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+      </button>
+      <!-- platform selector (preserved from original) -->
+      <select id="platform-select" class="text-sm font-semibold bg-white/60 border border-black/10 rounded-full px-4 py-1.5 focus:outline-none">
+        <option>Amazon</option>
+        <option>Daraz</option>
+        <option>Shopify</option>
+        <option>Instagram</option>
+      </select>
+      <!-- user avatar (dummy) -->
+      <div class="w-8 h-8 rounded-full bg-slate-200 border border-black/10 overflow-hidden">
+        <img alt="User" class="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuC5OEuSb7j2LlpIKGz9rww01UPZyey1Oe1rXgOfYgaPszaY-oMxjsAY-A0VvjdAPv2P4-AVWOsm3dEokmnG-Fd61DIra3wAL1Am3BmfbCb8riEz5vP5br_Ei9Bi24SfddTb8sNvG_hqiZWZuBKPAI5O704flmZqhQWi9Tnpn_wnFrlhiLYsYrzTFkAfN2mAeEVw2m2kXjnv_fiP_-DnpfRbWAd1wFjKX6DK7FwjR0v-EmbCf2najTrhU14uQGpE1R1u5TLtM3HMr94"/>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- ========== SINGLE PAGE (hidden by default because bulk is active) ========== -->
+<div id="page-single" class="hidden">
+  <main class="max-w-7xl mx-auto px-4 py-12">
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      <!-- LEFT: Upload -->
+      <div class="lg:col-span-1 space-y-4">
+        <h1 class="text-5xl font-extrabold pixel-heading">Turn any photo <br/><span class="text-blue-600">professional</span></h1>
+        <p class="text-slate-500 font-medium text-sm">Upload a product photo — any quality, any background.</p>
+        <!-- Drop zone -->
+        <div id="drop-zone" class="glass rounded-3xl p-8 border-2 border-dashed border-slate-300 flex flex-col items-center justify-center cursor-pointer hover:border-black/30 transition-all group shadow-xl min-h-[220px]" onclick="document.getElementById('fileInput').click()">
+          <div id="upload-preview" class="w-full flex flex-col items-center">
+            <div class="w-16 h-16 bg-black rounded-full flex items-center justify-center mb-4 group-hover:scale-105 transition-transform shadow-lg">
+              <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+            </div>
+            <p class="font-bold text-base">Drop your product photo</p>
+            <p class="text-xs text-slate-400 mt-1">PNG, JPG, WEBP up to 20MB</p>
+          </div>
+          <img id="preview-img" class="hidden w-full max-h-48 object-contain rounded-xl mt-2"/>
+          <input id="fileInput" type="file" accept="image/*" class="hidden" onchange="handleFileSelect(this)"/>
+        </div>
+        <!-- Generate button -->
+        <button id="generate-btn" onclick="processSingle()" class="w-full bg-black text-white py-4 rounded-2xl font-bold text-base hover:scale-[1.02] transition-transform shadow-xl disabled:opacity-50">✨ Generate Professional Photos</button>
+        <!-- Processing log -->
+        <div id="log-box" class="glass rounded-2xl p-4 hidden">
+          <p class="text-xs font-black text-slate-400 uppercase tracking-widest mb-2">Processing Log</p>
+          <div id="log-content" class="text-xs font-mono text-slate-600 space-y-1 max-h-40 overflow-y-auto"></div>
+          <div class="flex gap-2 mt-3 flex-wrap">
+            <span id="step-enhance" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-400">Enhance</span>
+            <span id="step-removebg" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-400">Remove BG</span>
+            <span id="step-compose" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-400">Compose</span>
+            <span id="step-done" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-400">Done</span>
+          </div>
+        </div>
+      </div>
+      <!-- RIGHT: Output grid -->
+      <div class="lg:col-span-2">
+        <div id="empty-state" class="flex flex-col items-center justify-center h-full min-h-[400px] glass rounded-3xl opacity-60">
+          <svg class="w-16 h-16 text-slate-300 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"/></svg>
+          <p class="font-bold text-slate-400">Your outputs will appear here</p>
+          <p class="text-sm text-slate-300 mt-1">Upload a photo and click Generate</p>
+        </div>
+        <div id="output-grid" class="hidden grid grid-cols-2 gap-4"></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- ========== BULK PAGE (visible by default) ========== -->
+<div id="page-bulk">
+  <main class="max-w-4xl mx-auto px-4 py-12 relative z-10">
+    <!-- UploadSection -->
+    <section class="mb-16 text-center" data-purpose="upload-area">
+      <h1 class="text-6xl md:text-7xl font-extrabold mb-6 pixel-heading tracking-tight text-black">Process your <br/>images with <span class="text-blue-600">AI</span></h1>
+      <p class="text-lg text-slate-600 mb-10 max-w-lg mx-auto font-medium">Upload multiple product photos to process them in parallel with high-fidelity generation.</p>
+      <!-- bulk drop zone (click + drag) -->
+      <div id="bulk-drop" class="glass rounded-3xl p-12 border-2 border-dashed border-slate-300 flex flex-col items-center justify-center cursor-pointer hover:border-black/30 hover:bg-white/90 transition-all group shadow-2xl shadow-blue-500/5" onclick="document.getElementById('bulkInput').click()">
+        <div class="w-20 h-20 bg-black rounded-full flex items-center justify-center mb-6 group-hover:scale-105 transition-transform shadow-lg">
+          <svg class="w-10 h-10 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+        </div>
+        <p class="text-2xl font-bold mb-2">Drop files here</p>
+        <p class="text-sm text-slate-500 font-medium">PNG, JPG, WebP up to 10MB each</p>
+        <div class="mt-8 flex gap-3">
+          <button class="bg-black text-white px-8 py-3 rounded-full font-bold hover:scale-105 transition-transform" onclick="event.stopPropagation(); document.getElementById('bulkInput').click()">Select files</button>
+          <button class="bg-white border border-black/10 px-8 py-3 rounded-full font-bold hover:bg-slate-50 transition-colors" onclick="event.stopPropagation(); alert('demo video')">Watch demo</button>
+        </div>
+        <input id="bulkInput" type="file" accept="image/*" multiple class="hidden" onchange="handleBulkSelect(this)"/>
+      </div>
+    </section>
+
+    <!-- BatchProgress (hidden until files selected) -->
+    <section id="batch-progress" class="mb-12 hidden" data-purpose="batch-status-header">
+      <div class="glass rounded-3xl p-8 shadow-2xl border border-white">
+        <div class="flex items-center justify-between mb-6">
+          <div>
+            <h2 class="text-2xl font-extrabold text-black">Processing Batch</h2>
+            <p class="text-sm font-semibold text-slate-500" id="batch-status-text">0 of 0 complete</p>
+          </div>
+          <div class="text-right">
+            <span class="text-4xl font-black text-blue-600" id="batch-pct">0%</span>
+          </div>
+        </div>
+        <div class="w-full bg-slate-200/50 rounded-full h-4 mb-8 overflow-hidden backdrop-blur-sm">
+          <div id="batch-bar" class="bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-500 h-full progress-bar-transition shadow-[0_0_15px_rgba(59,130,246,0.5)]" style="width:0%"></div>
+        </div>
+        <div class="flex items-center justify-between gap-4">
+          <div class="flex -space-x-3" id="bulk-avatars"></div>
+          <button id="bulk-download-btn" onclick="downloadBulkZip()" class="flex items-center gap-3 bg-black text-white px-8 py-4 rounded-2xl font-bold opacity-50 cursor-not-allowed shadow-xl" disabled>
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"/></svg>
+            Download All ZIP
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- File List -->
+    <section class="space-y-4" data-purpose="image-list">
+      <h3 class="text-xs font-black text-slate-400 uppercase tracking-[0.2em] px-2 mb-4">File Queue</h3>
+      <div id="bulk-file-list" class="space-y-4"></div>
+    </section>
+  </main>
+</div>
+
+<!-- ========== FLOATING STATUS BAR ========== -->
+<footer class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-black/90 text-white rounded-2xl py-3 px-8 z-50 backdrop-blur-xl border border-white/10 shadow-2xl w-[90%] max-w-4xl">
+  <div class="flex items-center justify-between text-[11px] font-bold tracking-wider">
+    <div class="flex items-center gap-6">
+      <span class="flex items-center gap-2">
+        <span id="api-dot" class="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.6)]"></span>
+        <span id="api-status">API: OPERATIONAL</span>
+      </span>
+      <span id="footer-status" class="text-slate-400">STORAGE: 1.2GB / 10GB</span>
+    </div>
+    <div class="flex items-center gap-6 text-slate-400">
+      <span id="footer-time" class="text-slate-600"></span>
+      <span class="text-slate-600">V3.0.0</span>
+    </div>
+  </div>
+</footer>
+
+<script>
+// ========== Merged state & backend logic ==========
+let selectedFile = null;
+let bulkFiles    = [];
+let bulkZipUrl   = null;
+let pollInterval = null;
+
+const STYLES = [
+  { key: "white_bg",  label: "⬜ White Background", sub: "Amazon / Daraz ready" },
+  { key: "cutout",    label: "✂️ Transparent Cutout", sub: "PNG with alpha" },
+  { key: "luxury",    label: "🖤 Luxury Dark",        sub: "Premium brand style" },
+  { key: "social_ad", label: "🎨 Social Media Ad",    sub: "Instagram / Facebook" },
+  { key: "studio",    label: "💡 Studio Photo",       sub: "Soft realistic lighting" },
+];
+
+// ----- Tab switching -----
+function showTab(tab) {
+  document.getElementById('page-single').classList.toggle('hidden', tab !== 'single');
+  document.getElementById('page-bulk').classList.toggle('hidden',   tab !== 'bulk');
+  const tabSingle = document.getElementById('tab-single');
+  const tabBulk   = document.getElementById('tab-bulk');
+  if (tab === 'single') {
+    tabSingle.className = 'tab-active px-4 py-1.5 text-sm font-bold rounded-full shadow-sm transition-all bg-black text-white';
+    tabBulk.className   = 'tab-inactive px-4 py-1.5 text-sm font-semibold transition-colors hover:text-black';
+  } else {
+    tabSingle.className = 'tab-inactive px-4 py-1.5 text-sm font-semibold transition-colors hover:text-black';
+    tabBulk.className   = 'tab-active px-4 py-1.5 text-sm font-bold rounded-full shadow-sm transition-all bg-black text-white';
+  }
+}
+
+// ----- Single file handling (from original) -----
+function handleFileSelect(input) {
+  if (!input.files.length) return;
+  selectedFile = input.files[0];
+  const reader = new FileReader();
+  reader.onload = e => {
+    const previewImg = document.getElementById('preview-img');
+    previewImg.src = e.target.result;
+    previewImg.classList.remove('hidden');
+    const previewDiv = document.getElementById('upload-preview');
+    previewDiv.querySelector('div').classList.add('hidden');
+    previewDiv.querySelectorAll('p').forEach(p => p.classList.add('hidden'));
+  };
+  reader.readAsDataURL(selectedFile);
+}
+
+// Drag & drop for single
+const dz = document.getElementById('drop-zone');
+if (dz) {
+  dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drop-active'); });
+  dz.addEventListener('dragleave', () => dz.classList.remove('drop-active'));
+  dz.addEventListener('drop', e => {
+    e.preventDefault(); dz.classList.remove('drop-active');
+    if (e.dataTransfer.files.length) {
+      document.getElementById('fileInput').files = e.dataTransfer.files;
+      handleFileSelect(document.getElementById('fileInput'));
+    }
+  });
+}
+
+// ----- Bulk drag & drop -----
+const bulkDrop = document.getElementById('bulk-drop');
+if (bulkDrop) {
+  bulkDrop.addEventListener('dragover', e => { e.preventDefault(); bulkDrop.classList.add('drop-active'); });
+  bulkDrop.addEventListener('dragleave', () => bulkDrop.classList.remove('drop-active'));
+  bulkDrop.addEventListener('drop', e => {
+    e.preventDefault(); bulkDrop.classList.remove('drop-active');
+    if (e.dataTransfer.files.length) {
+      document.getElementById('bulkInput').files = e.dataTransfer.files;
+      handleBulkSelect(document.getElementById('bulkInput'));
+    }
+  });
+}
+
+// ----- Process single (original logic, calls backend) -----
+async function processSingle() {
+  if (!selectedFile) { alert('Please upload a product photo first.'); return; }
+  const platform = document.getElementById('platform-select').value;
+  const btn      = document.getElementById('generate-btn');
+  btn.disabled   = true;
+  btn.textContent = '⏳ Processing...';
+  document.getElementById('log-box').classList.remove('hidden');
+  document.getElementById('empty-state').classList.add('hidden');
+  document.getElementById('output-grid').classList.add('hidden');
+  document.getElementById('log-content').innerHTML = '';
+  setFooter('processing', 'Processing image...');
+  setStep('enhance', 'active');
+
+  const formData = new FormData();
+  formData.append('file', selectedFile);
+  formData.append('platform', platform.toLowerCase());
+
+  try {
+    const res  = await fetch('/api/process', { method: 'POST', body: formData });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Processing failed');
+    await pollProgress(data.job_id);
+  } catch(e) {
+    addLog('❌ Error: ' + e.message);
+    setFooter('error', 'Error: ' + e.message);
+    btn.disabled = false;
+    btn.textContent = '✨ Generate Professional Photos';
+  }
+}
+
+async function pollProgress(jobId) {
+  return new Promise((resolve, reject) => {
+    pollInterval = setInterval(async () => {
+      try {
+        const res  = await fetch(`/api/status/${jobId}`);
+        const data = await res.json();
+        addLog(`[${data.percent}%] ${data.message}`);
+        updateSteps(data.percent);
+        setFooter('processing', data.message);
+        if (data.status === 'done') {
+          clearInterval(pollInterval);
+          setFooter('done', `Done in ${data.elapsed}s`);
+          document.getElementById('footer-time').textContent = `${data.elapsed}s`;
+          renderOutputs(data.outputs, jobId);
+          document.getElementById('generate-btn').disabled = false;
+          document.getElementById('generate-btn').textContent = '✨ Generate Professional Photos';
+          resolve();
+        } else if (data.status === 'error') {
+          clearInterval(pollInterval);
+          addLog('❌ ' + data.message);
+          setFooter('error', data.message);
+          document.getElementById('generate-btn').disabled = false;
+          document.getElementById('generate-btn').textContent = '✨ Generate Professional Photos';
+          reject(new Error(data.message));
+        }
+      } catch(e) {
+        clearInterval(pollInterval);
+        reject(e);
+      }
+    }, 1000);
+  });
+}
+
+function renderOutputs(outputs, jobId) {
+  const grid = document.getElementById('output-grid');
+  grid.innerHTML = '';
+  grid.classList.remove('hidden');
+  STYLES.forEach(style => {
+    const url = outputs[style.key];
+    if (!url) return;
+    const card = document.createElement('div');
+    card.className = 'glass rounded-2xl overflow-hidden border border-white/50 shadow-lg group';
+    card.innerHTML = `
+      <div class="relative overflow-hidden bg-slate-50" style="aspect-ratio:1">
+        <img src="${url}" class="output-img w-full h-full object-contain p-2" onclick="openFull('${url}')"/>
+        <div class="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-all flex items-center justify-center opacity-0 group-hover:opacity-100">
+          <button onclick="downloadImage('${url}','${style.key}.jpg')" class="bg-white/90 backdrop-blur text-black text-xs font-bold px-4 py-2 rounded-full shadow">⬇ Download</button>
+        </div>
+      </div>
+      <div class="p-3 border-t border-black/5">
+        <p class="font-bold text-sm">${style.label}</p>
+        <p class="text-xs text-slate-400">${style.sub}</p>
+      </div>
+    `;
+    grid.appendChild(card);
+  });
+  setStep('done', 'done');
+}
+
+// ----- Bulk processing (adapted to new UI) -----
+function handleBulkSelect(input) {
+  bulkFiles = Array.from(input.files).slice(0, 50);
+  renderBulkList();
+  document.getElementById('batch-progress').classList.remove('hidden');
+  // mini avatars: first few files (optional)
+  const avatarsDiv = document.getElementById('bulk-avatars');
+  avatarsDiv.innerHTML = '';
+  bulkFiles.slice(0,4).forEach((f,i) => {
+    const url = URL.createObjectURL(f);
+    const thumb = document.createElement('div');
+    thumb.className = 'w-12 h-12 rounded-xl border-4 border-white bg-slate-100 overflow-hidden shadow-sm';
+    thumb.innerHTML = `<img src="${url}" class="w-full h-full object-cover" />`;
+    avatarsDiv.appendChild(thumb);
+  });
+  if (bulkFiles.length > 4) {
+    const extra = document.createElement('div');
+    extra.className = 'w-12 h-12 rounded-xl border-4 border-white bg-white flex items-center justify-center text-sm font-bold shadow-sm text-slate-400';
+    extra.innerText = `+${bulkFiles.length-4}`;
+    avatarsDiv.appendChild(extra);
+  }
+  startBulkProcessing();
+}
+
+function renderBulkList() {
+  const list = document.getElementById('bulk-file-list');
+  list.innerHTML = ''; // heading already outside
+  bulkFiles.forEach((file, i) => {
+    const div = document.createElement('div');
+    div.id    = `bulk-item-${i}`;
+    div.className = 'glass rounded-2xl p-5 flex items-center gap-6 group hover:bg-white/90 transition-all border border-white/50 shadow-lg';
+    const url = URL.createObjectURL(file);
+    div.innerHTML = `
+      <div class="w-20 h-20 bg-slate-100 rounded-xl overflow-hidden flex-shrink-0 shadow-inner">
+        <img src="${url}" class="w-full h-full object-cover"/>
+      </div>
+      <div class="flex-1 min-w-0">
+        <div class="flex justify-between items-start mb-2">
+          <h4 class="text-base font-bold text-black truncate">${file.name}</h4>
+          <span class="bulk-pct-${i} text-sm font-black text-slate-400">Queued</span>
+        </div>
+        <div class="w-full bg-slate-200/50 rounded-full h-2 mb-3">
+          <div class="bulk-bar-${i} bg-blue-500 h-full rounded-full" style="width:0%"></div>
+        </div>
+        <div class="bulk-status-${i} text-xs font-bold text-slate-500">Waiting...</div>
+      </div>
+      <button onclick="removeBulkItem(${i})" class="text-slate-400 hover:text-red-500 p-2 transition-colors">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M6 18L18 6M6 6l12 12" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"/></svg>
+      </button>
+    `;
+    list.appendChild(div);
+  });
+}
+
+async function startBulkProcessing() {
+  const platform = document.getElementById('platform-select').value.toLowerCase();
+  let completed  = 0;
+  for (let i = 0; i < bulkFiles.length; i++) {
+    updateBulkItem(i, 10, 'Uploading...', 'blue');
+    const formData = new FormData();
+    formData.append('file', bulkFiles[i]);
+    formData.append('platform', platform);
+    try {
+      const res  = await fetch('/api/process', { method: 'POST', body: formData });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail);
+      await new Promise((resolve, reject) => {
+        const iv = setInterval(async () => {
+          const s = await fetch(`/api/status/${data.job_id}`).then(r => r.json());
+          updateBulkItem(i, s.percent, s.message, 'blue');
+          if (s.status === 'done') {
+            clearInterval(iv);
+            updateBulkItem(i, 100, 'Ready for download', 'emerald', s.outputs);
+            completed++;
+            updateBatchProgress(completed, bulkFiles.length);
+            resolve();
+          } else if (s.status === 'error') {
+            clearInterval(iv);
+            updateBulkItem(i, 100, '❌ Failed', 'red');
+            completed++;
+            updateBatchProgress(completed, bulkFiles.length);
+            resolve();
+          }
+        }, 1200);
+      });
+    } catch(e) {
+      updateBulkItem(i, 100, '❌ ' + e.message, 'red');
+      completed++;
+      updateBatchProgress(completed, bulkFiles.length);
+    }
+  }
+  const dlBtn = document.getElementById('bulk-download-btn');
+  dlBtn.disabled = false;
+  dlBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+}
+
+function updateBulkItem(i, pct, status, color, outputs=null) {
+  const bar   = document.querySelector(`.bulk-bar-${i}`);
+  const pctEl = document.querySelector(`.bulk-pct-${i}`);
+  const stEl  = document.querySelector(`.bulk-status-${i}`);
+  const item  = document.getElementById(`bulk-item-${i}`);
+  if (bar) { bar.style.width = pct + '%'; bar.className = `bulk-bar-${i} bg-${color}-500 h-full rounded-full`; }
+  if (pctEl) pctEl.textContent = pct === 100 ? '' : pct + '%';
+  if (stEl) stEl.textContent = status;
+  if (outputs && item) {
+    item.classList.add('border-l-[6px]', 'border-l-emerald-500');
+    if (pctEl) {
+      pctEl.className = `bulk-pct-${i} text-[10px] font-black bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full`;
+      pctEl.textContent = 'COMPLETE';
+    }
+    // replace remove button with download
+    const actionsDiv = document.createElement('div');
+    actionsDiv.className = 'flex items-center gap-2 ml-2';
+    const dlBtn = document.createElement('button');
+    dlBtn.className = 'p-3 text-white bg-black rounded-xl shadow-lg hover:scale-105 transition-all';
+    dlBtn.innerHTML = '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"/></svg>';
+    dlBtn.onclick = () => {
+      Object.entries(outputs).forEach(([key, url]) => {
+        if (url) downloadImage(url, `${key}.jpg`);
+      });
+    };
+    actionsDiv.appendChild(dlBtn);
+    item.querySelector('button.text-slate-400').replaceWith(actionsDiv);
+  }
+}
+
+function updateBatchProgress(done, total) {
+  const pct = Math.round(done/total*100);
+  document.getElementById('batch-bar').style.width = pct + '%';
+  document.getElementById('batch-pct').textContent  = pct + '%';
+  document.getElementById('batch-status-text').textContent = `${done} of ${total} complete`;
+}
+
+function removeBulkItem(i) {
+  bulkFiles.splice(i, 1);
+  renderBulkList();
+}
+
+async function downloadBulkZip() {
+  const res  = await fetch('/api/bulk-zip');
+  const blob = await res.blob();
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href = url; a.download = 'product_photos.zip'; a.click();
+}
+
+// ----- helpers -----
+function addLog(msg) {
+  const el = document.getElementById('log-content');
+  if (!el) return;
+  const p = document.createElement('p');
+  p.textContent = msg;
+  el.appendChild(p);
+  el.scrollTop = el.scrollHeight;
+}
+
+function updateSteps(pct) {
+  if (pct >= 15) setStep('enhance','done');
+  if (pct >= 50) setStep('removebg','done');
+  if (pct >= 70) setStep('compose','active');
+  if (pct >= 100) { setStep('compose','done'); setStep('done','done'); }
+}
+
+function setStep(id, state) {
+  const el = document.getElementById('step-'+id);
+  if (!el) return;
+  el.className = state === 'active'
+    ? 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700'
+    : state === 'done'
+    ? 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700'
+    : 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-400';
+}
+
+function setFooter(state, msg) {
+  const dot = document.getElementById('api-dot');
+  const status = document.getElementById('api-status');
+  const footer = document.getElementById('footer-status');
+  if (footer) footer.textContent = msg || 'STORAGE: 1.2GB / 10GB';
+  if (state === 'processing') {
+    if (dot) dot.className = 'w-2 h-2 rounded-full bg-blue-400 shadow-[0_0_8px_rgba(59,130,246,0.6)] animate-pulse';
+    if (status) status.textContent = 'API: PROCESSING';
+  } else if (state === 'done') {
+    if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.6)]';
+    if (status) status.textContent = 'API: READY';
+  } else if (state === 'error') {
+    if (dot) dot.className = 'w-2 h-2 rounded-full bg-red-400';
+    if (status) status.textContent = 'API: ERROR';
+  }
+}
+
+function openFull(url) { window.open(url, '_blank'); }
+function downloadImage(url, filename) {
+  const a = document.createElement('a');
+  a.href = url; a.download = filename; a.click();
+}
+</script>
+</body>
+</html>
